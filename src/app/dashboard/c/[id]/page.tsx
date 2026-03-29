@@ -1,0 +1,136 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useChat } from 'ai/react';
+import { Send, Mic, FileText, Brain } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Card, CardContent } from '@/components/ui/card';
+
+export default function ChatPage({ params }: { params: { id: string } }) {
+  const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
+    api: '/api/chat',
+    body: {
+      id: params.id,
+    },
+    // In actual implementation, we'd fetch initial messages from the database
+  });
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isListening, setIsListening] = useState(false);
+
+  // Auto scroll to bottom
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo(0, scrollRef.current.scrollHeight);
+    }
+  }, [messages]);
+
+  const toggleListen = () => {
+    // Phase 4 Hook placeholder
+    setIsListening(prev => !prev);
+  };
+
+  return (
+    <div className="flex flex-col h-[100dvh] w-full bg-[#020617] text-white">
+      {/* Header */}
+      <div className="h-14 border-b border-white/5 flex items-center px-4 bg-slate-900/50 backdrop-blur justify-between">
+        <div className="text-sm font-medium text-slate-300">
+          Chat ID: {params.id === 'new' ? 'New Conversation' : params.id}
+        </div>
+        <Button variant="ghost" size="sm" className="hidden lg:flex gap-2">
+          <FileText className="w-4 h-4" /> Open Notes
+        </Button>
+      </div>
+
+      {/* Chat Area */}
+      <ScrollArea className="flex-1 p-4 sm:p-6" ref={scrollRef}>
+        <div className="max-w-3xl mx-auto flex flex-col gap-6 pb-20">
+          {messages.length === 0 && (
+            <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 mt-20">
+              <Brain className="w-16 h-16 text-indigo-500/20 mb-4" />
+              <p className="text-lg">Lexi is ready to practice with you.</p>
+              <p className="text-sm">Say something or type below.</p>
+            </div>
+          )}
+
+          {messages.map((m) => (
+            <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+              <div 
+                className={`px-4 py-3 rounded-2xl max-w-[85%] ${
+                  m.role === 'user' 
+                    ? 'bg-indigo-600 text-white rounded-tr-sm' 
+                    : 'bg-slate-800 text-slate-200 rounded-tl-sm border border-white/5'
+                }`}
+              >
+                {/* Parse Markdown string for grammar corrections */}
+                {(() => {
+                  const parts = m.content.split('---GRAMMAR---');
+                  const replyText = parts[0].trim();
+                  const grammarTip = parts[1]?.trim();
+
+                  return (
+                    <>
+                      <p className="whitespace-pre-wrap">{replyText}</p>
+                      {grammarTip && (
+                        <div className="mt-4 pt-3 border-t border-emerald-500/20 text-emerald-300 text-sm flex flex-col gap-1 bg-emerald-500/10 p-3 rounded-lg">
+                          <span className="font-semibold text-xs tracking-wider uppercase text-emerald-500">Grammar Tip</span>
+                          <span className="font-medium whitespace-pre-wrap">{grammarTip}</span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          ))}
+          {isLoading && (
+            <div className="flex items-center gap-2 text-slate-500">
+              <div className="w-2 h-2 rounded-full bg-slate-600 animate-bounce"></div>
+              <div className="w-2 h-2 rounded-full bg-slate-600 animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+              <div className="w-2 h-2 rounded-full bg-slate-600 animate-bounce" style={{ animationDelay: '0.4s' }}></div>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+
+      {/* Input Area */}
+      <div className="p-4 bg-slate-900/50 backdrop-blur border-t border-white/5">
+        <form 
+          onSubmit={handleSubmit} 
+          className="max-w-3xl mx-auto flex items-end gap-2 bg-[#0f172a] rounded-xl border border-white/10 p-2 shadow-lg focus-within:border-indigo-500/50 transition-colors"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={toggleListen}
+            className={`flex-shrink-0 w-10 h-10 rounded-lg ${isListening ? 'text-rose-500 bg-rose-500/10 animate-pulse' : 'text-slate-400 hover:text-white'}`}
+          >
+            <Mic className="w-5 h-5" />
+          </Button>
+
+          <Input
+            value={input}
+            onChange={handleInputChange}
+            placeholder={isListening ? "Listening..." : "Message Lexi..."}
+            className="flex-1 bg-transparent border-0 focus-visible:ring-0 px-2 shadow-none text-base"
+          />
+
+          <Button 
+            type="submit" 
+            size="icon" 
+            disabled={!input.trim() || isLoading}
+            className="flex-shrink-0 w-10 h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:bg-slate-800"
+          >
+            <Send className="w-4 h-4" />
+          </Button>
+        </form>
+        <p className="text-center text-xs text-slate-500 mt-3 hidden sm:block">
+          Lexi uses advanced AI. Lexi can make mistakes. Check important information.
+        </p>
+      </div>
+    </div>
+  );
+}
