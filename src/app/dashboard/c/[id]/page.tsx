@@ -1,24 +1,53 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useChat } from 'ai/react';
+import { useEffect, useRef, useState, use } from 'react';
+import { useChat } from '@ai-sdk/react';
+import { useVoice } from '@/hooks/use-voice';
 import { Send, Mic, FileText, Brain } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Card, CardContent } from '@/components/ui/card';
 
-export default function ChatPage({ params }: { params: { id: string } }) {
-  const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
+export default function ChatPage({ params }: { params: Promise<{ id: string }> }) {
+  const unwrappedParams = use(params);
+
+  // @ts-ignore: Next.js 16 / AI SDK mismatch in types
+  const { messages, input, handleInputChange, handleSubmit: originalHandleSubmit, isLoading, setInput } = useChat({
     api: '/api/chat',
     body: {
-      id: params.id,
+      id: unwrappedParams.id,
     },
-    // In actual implementation, we'd fetch initial messages from the database
-  });
+  } as any);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [isListening, setIsListening] = useState(false);
+  const { isListening, transcript, interimTranscript, toggleListen, resetTranscript, stopListening } = useVoice();
+  const [baseInput, setBaseInput] = useState('');
+
+  useEffect(() => {
+    if (isListening) {
+      setBaseInput(input);
+    } else {
+      resetTranscript();
+    }
+  }, [isListening, resetTranscript]);
+
+  useEffect(() => {
+    if (isListening) {
+      const fullSpeech = (transcript + interimTranscript).trim();
+      if (fullSpeech) {
+        const prefix = baseInput.trim() ? baseInput.trim() + ' ' : '';
+        setInput(prefix + fullSpeech);
+      }
+    }
+  }, [transcript, interimTranscript, isListening, baseInput, setInput]);
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (isListening) stopListening();
+    originalHandleSubmit(e);
+  };
 
   // Auto scroll to bottom
   useEffect(() => {
@@ -27,17 +56,15 @@ export default function ChatPage({ params }: { params: { id: string } }) {
     }
   }, [messages]);
 
-  const toggleListen = () => {
-    // Phase 4 Hook placeholder
-    setIsListening(prev => !prev);
-  };
-
   return (
     <div className="flex flex-col h-[100dvh] w-full bg-[#020617] text-white">
       {/* Header */}
       <div className="h-14 border-b border-white/5 flex items-center px-4 bg-slate-900/50 backdrop-blur justify-between">
-        <div className="text-sm font-medium text-slate-300">
-          Chat ID: {params.id === 'new' ? 'New Conversation' : params.id}
+        <div className="flex items-center gap-2">
+          <SidebarTrigger className="-ml-2 text-slate-400 hover:text-white" />
+          <div className="text-sm font-medium text-slate-300">
+            Chat ID: {unwrappedParams.id === 'new' ? 'New Conversation' : unwrappedParams.id}
+          </div>
         </div>
         <Button variant="ghost" size="sm" className="hidden lg:flex gap-2">
           <FileText className="w-4 h-4" /> Open Notes
@@ -55,7 +82,7 @@ export default function ChatPage({ params }: { params: { id: string } }) {
             </div>
           )}
 
-          {messages.map((m) => (
+          {messages.map((m: any) => (
             <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
               <div 
                 className={`px-4 py-3 rounded-2xl max-w-[85%] ${
@@ -121,7 +148,7 @@ export default function ChatPage({ params }: { params: { id: string } }) {
           <Button 
             type="submit" 
             size="icon" 
-            disabled={!input.trim() || isLoading}
+            disabled={!(input || '').trim() || isLoading}
             className="flex-shrink-0 w-10 h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:bg-slate-800"
           >
             <Send className="w-4 h-4" />

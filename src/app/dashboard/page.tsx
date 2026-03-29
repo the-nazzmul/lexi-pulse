@@ -3,13 +3,18 @@
 import { motion } from 'framer-motion';
 import { Mic, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useRouter } from 'next/navigation';
 
 export default function DashboardHome() {
   const router = useRouter();
 
   return (
-    <div className="flex flex-col items-center justify-center h-full w-full bg-[#020617] text-white p-6">
+    <div className="flex flex-col h-full w-full bg-[#020617] text-white">
+      <div className="h-14 flex items-center px-4 shrink-0">
+        <SidebarTrigger className="-ml-2 text-slate-400 hover:text-white" />
+      </div>
+      <div className="flex-1 flex flex-col items-center justify-center p-6">
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -35,6 +40,7 @@ export default function DashboardHome() {
           <ArrowRight className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" />
         </Button>
       </motion.div>
+      </div>
     </div>
   );
 }

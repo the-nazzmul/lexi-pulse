@@ -28,9 +28,9 @@ export default async function DashboardLayout({
     .orderBy(desc(conversations.createdAt));
 
   return (
-    <SidebarProvider>
+    <SidebarProvider >
       <AppSidebar user={session.user} conversations={userConversations} />
-      <SidebarInset className="bg-[#020617] h-[100dvh]">
+      <SidebarInset>
         {children}
       </SidebarInset>
     </SidebarProvider>

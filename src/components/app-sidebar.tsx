@@ -1,15 +1,10 @@
 'use client';
 
-import * as React from 'react';
+import * as React from "react"
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MessageSquare, LogOut, Settings } from 'lucide-react';
-import { signOut } from 'next-auth/react';
-import Image from 'next/image';
-
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -17,110 +12,117 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from '@/components/ui/sidebar';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+  SidebarRail,
+  SidebarFooter,
+} from "@/components/ui/sidebar"
+import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Button } from './ui/button';
+} from "@/components/ui/dropdown-menu"
+import { PlusCircle, MessageSquare, LogOut, ChevronsUpDown } from 'lucide-react';
+import Image from 'next/image';
+import { signOut } from 'next-auth/react';
 
 export function AppSidebar({
   user,
   conversations,
+  ...props
 }: {
   user: any;
   conversations: any[];
-}) {
+} & React.ComponentProps<typeof Sidebar>) {
   const router = useRouter();
 
   const handleNewChat = () => {
-    // Generate new UUID or hit API to create conversation
-    // For now, let's assume we route to /dashboard and let it handle a new chat state
     router.push('/dashboard/c/new');
   };
 
   return (
-    <Sidebar variant="inset" className="bg-[#0f172a] border-r border-[#1e293b]">
-      <SidebarHeader className="border-b border-[#1e293b] p-4">
-        <div className="flex items-center gap-3">
-          <div className="relative w-8 h-8 overflow-hidden rounded-lg">
+    <Sidebar {...props}>
+      <SidebarHeader>
+        <div className="flex items-center gap-2 p-2">
+          <div className="relative w-8 h-8 rounded-md overflow-hidden shrink-0">
             <Image src="/logo.png" alt="LexiPulse" fill className="object-cover" />
           </div>
-          <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-emerald-400 pt-1">LexiPulse</span>
+          <span className="text-lg font-bold truncate">
+            LexiPulse
+          </span>
         </div>
-        <div className="mt-4">
-          <Button onClick={handleNewChat} className="w-full justify-start gap-2 bg-indigo-600 hover:bg-indigo-700">
+        <div className="px-2 pb-2">
+          <Button 
+            onClick={handleNewChat} 
+            className="w-full justify-start gap-2"
+            variant="default"
+          >
             <PlusCircle className="h-4 w-4" />
             New Practice
           </Button>
         </div>
       </SidebarHeader>
-
+      
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="text-xs font-semibold text-slate-500 uppercase">Recent Chats</SidebarGroupLabel>
+          <SidebarGroupLabel>Recent Practices</SidebarGroupLabel>
           <SidebarGroupContent>
-            {conversations.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-slate-500">No past conversations.</div>
-            ) : (
+            {conversations.length > 0 ? (
               <SidebarMenu>
                 {conversations.map((conv) => (
                   <SidebarMenuItem key={conv.id}>
-                    <SidebarMenuButton
+                    <SidebarMenuButton 
                       onClick={() => router.push(`/dashboard/c/${conv.id}`)}
-                      className="text-slate-300 hover:text-white hover:bg-[#1e293b] truncate"
                     >
                       <MessageSquare className="mr-2 h-4 w-4" />
-                      {conv.title}
+                      <span>{conv.title || "Conversation"}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
+            ) : (
+              <div className="text-sm text-muted-foreground px-2 py-4">
+                No past practices found.
+              </div>
             )}
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-[#1e293b] p-2">
+      <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton className="h-12 hover:bg-[#1e293b]">
-                  <Avatar className="h-8 w-8 rounded-full border border-indigo-500/30">
-                    <AvatarImage src={user.image!} />
-                    <AvatarFallback className="bg-indigo-600 border border-indigo-400">{user.name?.[0]}</AvatarFallback>
-                  </Avatar>
-                  <div className="flex flex-col flex-1 text-left px-1">
-                    <span className="text-sm font-medium">{user.name}</span>
-                    <span className="text-xs text-slate-500 truncate max-w-[140px]">{user.email}</span>
+              <DropdownMenuTrigger className="w-full outline-none">
+                <SidebarMenuButton render={<div />} size="lg" className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground w-full">
+                  {user?.image && (
+                    <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md">
+                      <Image src={user.image} alt={user.name || "User"} fill className="object-cover" />
+                    </div>
+                  )}
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-semibold">{user?.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
                   </div>
+                  <ChevronsUpDown className="ml-auto size-4" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent
-                side="top"
-                className="w-56 bg-[#0f172a] border-[#1e293b] text-slate-200"
+                className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+                side="right"
+                align="end"
+                sideOffset={4}
               >
-                <DropdownMenuLabel>My Account</DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-[#1e293b]" />
-                <DropdownMenuItem className="hover:bg-[#1e293b] cursor-pointer">
-                  <Settings className="mr-2 h-4 w-4" />
-                  <span>Settings</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="hover:bg-red-500/20 text-red-400 cursor-pointer" onClick={() => signOut({ callbackUrl: '/' })}>
+                <DropdownMenuItem onClick={() => signOut({ callbackUrl: '/' })}>
                   <LogOut className="mr-2 h-4 w-4" />
-                  <span>Log out</span>
+                  Log out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
-  );
+  )
 }
