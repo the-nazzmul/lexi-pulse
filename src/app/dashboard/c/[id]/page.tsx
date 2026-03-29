@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, use } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { useVoice } from '@/hooks/use-voice';
-import { Send, Mic, FileText, Brain } from 'lucide-react';
+import { Send, Mic, FileText, Brain, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -12,22 +12,33 @@ import { Card, CardContent } from '@/components/ui/card';
 
 export default function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const unwrappedParams = use(params);
+  const [chatId, setChatId] = useState(unwrappedParams.id);
 
   // @ts-ignore: Next.js 16 / AI SDK mismatch in types
-  const { messages, input, handleInputChange, handleSubmit: originalHandleSubmit, isLoading, setInput } = useChat({
+  const { messages, sendMessage, status } = useChat({
     api: '/api/chat',
     body: {
-      id: unwrappedParams.id,
+      chatId,
     },
+    onResponse(response: Response) {
+      if (chatId === 'new') {
+        const customId = response.headers.get('x-conversation-id');
+        if (customId) {
+          window.history.replaceState({}, '', `/dashboard/c/${customId}`);
+          setChatId(customId);
+        }
+      }
+    }
   } as any);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { isListening, transcript, interimTranscript, toggleListen, resetTranscript, stopListening } = useVoice();
+  const { isListening, transcript, interimTranscript, toggleListen, resetTranscript, stopListening, speak } = useVoice();
   const [baseInput, setBaseInput] = useState('');
+  const [messageInput, setMessageInput] = useState('');
 
   useEffect(() => {
     if (isListening) {
-      setBaseInput(input);
+      setBaseInput(messageInput);
     } else {
       resetTranscript();
     }
@@ -37,16 +48,24 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     if (isListening) {
       const fullSpeech = (transcript + interimTranscript).trim();
       if (fullSpeech) {
-        const prefix = baseInput.trim() ? baseInput.trim() + ' ' : '';
-        setInput(prefix + fullSpeech);
+        const prefix = (baseInput || '').trim() ? (baseInput || '').trim() + ' ' : '';
+        setMessageInput(prefix + fullSpeech);
       }
     }
-  }, [transcript, interimTranscript, isListening, baseInput, setInput]);
+  }, [transcript, interimTranscript, isListening, baseInput]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isListening) stopListening();
-    originalHandleSubmit(e);
+    
+    const isFetching = status === 'submitted' || status === 'streaming';
+    if (!messageInput.trim() || isFetching) return;
+    
+    sendMessage(
+      { role: 'user', parts: [{ type: 'text', text: messageInput.trim() }] },
+      { body: { chatId } } // Explicitly pass the dynamic chatId in each request
+    );
+    setMessageInput('');
   };
 
   // Auto scroll to bottom
@@ -93,26 +112,45 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
               >
                 {/* Parse Markdown string for grammar corrections */}
                 {(() => {
-                  const parts = m.content.split('---GRAMMAR---');
-                  const replyText = parts[0].trim();
+                  const messageText = typeof m.content === 'string' 
+                    ? m.content 
+                    : (m.parts || [])
+                        .filter((p: any) => p.type === 'text')
+                        .map((p: any) => p.text)
+                        .join('');
+                  const parts = messageText.split('---GRAMMAR---');
+                  const replyText = parts[0]?.trim() || '';
                   const grammarTip = parts[1]?.trim();
 
                   return (
-                    <>
-                      <p className="whitespace-pre-wrap">{replyText}</p>
+                    <div className="flex flex-col gap-2">
+                       <div className="flex items-start justify-between gap-4">
+                        <p className="whitespace-pre-wrap">{replyText}</p>
+                        {m.role !== 'user' && (
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="shrink-0 h-6 w-6 text-slate-400 hover:text-white"
+                            onClick={() => speak(replyText)}
+                            title="Listen"
+                          >
+                            <Volume2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                       {grammarTip && (
-                        <div className="mt-4 pt-3 border-t border-emerald-500/20 text-emerald-300 text-sm flex flex-col gap-1 bg-emerald-500/10 p-3 rounded-lg">
+                        <div className="mt-2 pt-3 border-t border-emerald-500/20 text-emerald-300 text-sm flex flex-col gap-1 bg-emerald-500/10 p-3 rounded-lg">
                           <span className="font-semibold text-xs tracking-wider uppercase text-emerald-500">Grammar Tip</span>
                           <span className="font-medium whitespace-pre-wrap">{grammarTip}</span>
                         </div>
                       )}
-                    </>
+                    </div>
                   );
                 })()}
               </div>
             </div>
           ))}
-          {isLoading && (
+          {(status === 'submitted' || status === 'streaming') && (
             <div className="flex items-center gap-2 text-slate-500">
               <div className="w-2 h-2 rounded-full bg-slate-600 animate-bounce"></div>
               <div className="w-2 h-2 rounded-full bg-slate-600 animate-bounce" style={{ animationDelay: '0.2s' }}></div>
@@ -139,8 +177,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           </Button>
 
           <Input
-            value={input}
-            onChange={handleInputChange}
+            value={messageInput}
+            onChange={(e) => setMessageInput(e.target.value)}
             placeholder={isListening ? "Listening..." : "Message Lexi..."}
             className="flex-1 bg-transparent border-0 focus-visible:ring-0 px-2 shadow-none text-base"
           />
@@ -148,7 +186,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           <Button 
             type="submit" 
             size="icon" 
-            disabled={!(input || '').trim() || isLoading}
+            disabled={!(messageInput || '').trim() || status === 'streaming' || status === 'submitted'}
             className="flex-shrink-0 w-10 h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:bg-slate-800"
           >
             <Send className="w-4 h-4" />

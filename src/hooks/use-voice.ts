@@ -10,6 +10,7 @@ interface UseVoiceResult {
   startListening: () => void;
   stopListening: () => void;
   resetTranscript: () => void;
+  speak: (text: string) => void;
   isSupported: boolean;
 }
 
@@ -21,7 +22,7 @@ export function useVoice(): UseVoiceResult {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       if (SpeechRecognition) {
         const recog = new SpeechRecognition();
         recog.continuous = true;
@@ -66,10 +67,12 @@ export function useVoice(): UseVoiceResult {
       setInterimTranscript('');
       try {
         recognition.start();
-        setIsListening(true);
-      } catch (e) {
-        console.error("Mic start error", e);
+      } catch (e: any) {
+        if (e.name !== 'InvalidStateError') {
+          console.error("Mic start error", e);
+        }
       }
+      setIsListening(true);
     }
   }, [recognition]);
 
@@ -93,6 +96,28 @@ export function useVoice(): UseVoiceResult {
     setInterimTranscript('');
   }, []);
 
+  const speak = useCallback((text: string) => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      // Cancel any ongoing speech
+      window.speechSynthesis.cancel();
+      
+      const utterance = new SpeechSynthesisUtterance(text);
+      
+      // Try to find a good English voice
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice = 
+        voices.find(v => v.lang === 'en-US' && v.name.includes('Google US English')) || 
+        voices.find(v => v.lang.startsWith('en-'));
+        
+      if (preferredVoice) utterance.voice = preferredVoice;
+      
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      
+      window.speechSynthesis.speak(utterance);
+    }
+  }, []);
+
   return {
     isListening,
     transcript,
@@ -101,6 +126,7 @@ export function useVoice(): UseVoiceResult {
     startListening,
     stopListening,
     resetTranscript,
+    speak,
     isSupported: !!recognition,
   };
 }

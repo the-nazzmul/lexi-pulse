@@ -93,8 +93,8 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
-              <DropdownMenuTrigger className="w-full outline-none">
-                <SidebarMenuButton render={<div />} size="lg" className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground w-full">
+              <DropdownMenuTrigger className="w-full outline-none border-none">
+                <SidebarMenuButton render={<div />} size="lg" className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground w-full cursor-pointer">
                   {user?.image && (
                     <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md">
                       <Image src={user.image} alt={user.name || "User"} fill className="object-cover" />
